@@ -1,10 +1,13 @@
 # PS5 Longshot Plus (`PPSA99198`) — Guía Oficial en Español
 
-**Port Nativo para PlayStation 5 y Builder Multiplataforma (Windows, Linux y macOS) — `v0.3.5-plus`**
+**Port Nativo para PlayStation 5 y Builder Multiplataforma (Windows, Linux y macOS) — `v0.3.6-plus-exp` (Experimental)**
 
 > 🌐 **Idioma / Language:** [English (`README.md`)](README.md) · **Español (`README_ES.md`)**
 
 ---
+
+> [!CAUTION]
+> **Aviso de Versión Experimental (`v0.3.6-plus-exp`):** Los cambios aplicados en esta versión —incluyendo la inicialización nativa de **salida HDMI a 120Hz (`sceVideoOut` modo 15)** en `platform_init` y el **Protocolo Ordenado de Compilación en 5 Pasos**— se encuentran actualmente de **manera experimental** para validación en televisores y monitores compatibles.
 
 ## Agradecimientos y Créditos
 
@@ -16,10 +19,10 @@ Antes que nada, nuestro más sincero agradecimiento a:
 
 ---
 
-## Recomendaciones Críticas de Compilación e Instalación (`v0.3.5-plus`)
+## Recomendaciones Críticas de Compilación e Instalación (`v0.3.6-plus-exp` (Experimental))
 
 ### 1. En tu PC (Windows / Linux): Recompilar desde cero es ALTAMENTE RECOMENDADO (obligatorio para aplicar los cambios del núcleo)
-* Aunque el Builder permite actualizar compilaciones previas, para **`v0.3.5-plus`** es **altamente recomendado (prácticamente obligatorio) generar la carpeta `PPSA99198` completamente desde cero**.
+* Aunque el Builder permite actualizar compilaciones previas, para **`v0.3.6-plus-exp` (Experimental)** es **altamente recomendado (prácticamente obligatorio) generar la carpeta `PPSA99198` completamente desde cero**.
 * **Por qué:** Esta versión actualiza el binario principal (`eboot.bin` / `image.bin`), incorpora el nuevo escáner automático de ROMs por *Title ID* en `/data/longshotplus/roms/`, añade el *watchdog* de telemetría de cómputo (`is_compute`) y aplica las correcciones atómicas de RDNA 2 (`#2088`).
 * **Cómo hacerlo:** Antes de pulsar **Build**, elimina o elige una carpeta de salida nueva para que no reutilice archivos intermedios viejos de `longshot-ps5-work`.
 
@@ -48,7 +51,7 @@ Todo tu progreso, perfiles, capturas de guardado y ajustes del juego se almacena
 
 ## Detección Automática del Archivo `.nup` y Estructura de Carpetas en PS5
 
-En **`v0.3.5-plus`**, el juego ya **no depende de un único nombre de archivo fijo**: al arrancar, escanea automáticamente las carpetas compatibles en orden de prioridad y lee la cabecera de cada archivo `.nup` hasta verificar el *Title ID* oficial de *Ocarina of Time* (`0400486024DEC000`).
+En **`v0.3.6-plus-exp` (Experimental)**, el juego ya **no depende de un único nombre de archivo fijo**: al arrancar, escanea automáticamente las carpetas compatibles en orden de prioridad y lee la cabecera de cada archivo `.nup` hasta verificar el *Title ID* oficial de *Ocarina of Time* (`0400486024DEC000`).
 
 ### Orden de búsqueda automática en la PS5
 1. **`/data/longshotplus/roms/`** *(Ruta principal recomendada — acepta cualquier nombre terminado en `.nup`, por ejemplo `oot.nup` o `zelda_oot.nup`)*
@@ -92,7 +95,7 @@ En **`v0.3.5-plus`**, el juego ya **no depende de un único nombre de archivo fi
 
 ---
 
-## Resumen de Novedades Técnicas en `v0.3.5-plus`
+## Resumen de Novedades Técnicas en `v0.3.6-plus-exp` (Experimental)
 
 * **Invalidación Exacta de Handles y Retención de Caché de Descriptores (`RX_VK_EXACT_STALE`, `#2343`)**: Registra el ID individual de cada textura eliminada o compactada (`gone_note`) y valida los *handles* en caché mediante `texture_still_resolved` en lugar de invalidar globalmente todos los descriptores del cuadro, reduciendo picos de CPU al cambiar de zona o cerrar menús en PS5.
 * **Perfil Interno `Auto (Esta PS5)` Adaptado por Hardware (`PS5 Fat/Slim` vs `PS5 Pro`)**: Configura automáticamente **`1280x720` con `35%` de nitidez** en **PS5 / PS5 Slim** (garantizando sesiones largas sin cierres por memoria al entrar y salir de zonas abiertas) y **`1920x1080 (native)` con `30%` de nitidez** en **PS5 Pro**, junto con `Modo TV`, `AMD FSR 3.1 / FSR 4`, resolución interna `Auto (dinámica)` y `FG integrada 2x`.
@@ -106,7 +109,7 @@ En **`v0.3.5-plus`**, el juego ya **no depende de un único nombre de archivo fi
 * **Perfil Mejorado para PS5 Pro (`13.2 GiB` de memoria directa)**: Presupuesto de renderizador ampliado a 3.5 GiB (`HOS_PS5_RENDER_MB=3584`), reserva de texturas ajustada (`HOS_PS5_TEX_RESERVE_MB=1600`) y mayor retención de texturas a 1024 texels (`RX_VK_EVICT_MIN_UNUSED=60`) sin afectar la estabilidad de PS5 Fat / Slim.
 * **Plegado de Comparaciones con Signo en CPU (`A64_SUB_V`, `#1871`)**: Simplifica ~170,000 comparaciones con signo del código recompilado a una sola instrucción de CPU x86-64, reduciendo la carga del procesador y el tamaño de `image.bin` en PS5.
 
-### Comparativa de Perfiles: PS5 Fat / Slim vs PS5 Pro (`v0.3.5-plus`)
+### Comparativa de Perfiles: PS5 Fat / Slim vs PS5 Pro (`v0.3.6-plus-exp` (Experimental))
 
 | Característica / Parámetro | PS5 Fat / Slim (`base`) | PS5 Pro (`pro`) |
 | :--- | :--- | :--- |
@@ -143,7 +146,7 @@ En **`v0.3.5-plus`**, el juego ya **no depende de un único nombre de archivo fi
 ### Notas Estructurales y de Plataforma (v0.3.5-plus)
 - **Builders Nativos para macOS e Interfaz Oscura PS5:** Añade paquetes `.app` autónomos para `macos-arm64` (Apple Silicon) y `macos-x64` (Intel) con Python 3.13, PyQt6, LLVM/Clang 23, herramientas Mach-O, icono Retina `longshot.icns`, rediseño oscuro estilo PS5 y corrección gráfica de Zora's Domain (`#2179`).
 - **Memoria y Sincronización PS5 (`#68`, `#74`, `#75`, `#2194`, `#2258`):** Puesta a cero previa al mapeo (`HOS_PS5_ZERO_FIRST=1`), *chunks* de importación GPU de 4 MB (`+200–330 MiB` libres en PS5 Fat/Slim), búsqueda O(1) de *mutex* por índice (`HOS_MUTEX_IX=1`), decodificación ASTC rápida vía LDS, Watchdog Dual (`crash_trace.txt`) y `PS5_PayloadSDK` (`55a2de04`).
-- **Regeneración Inicial de Shaders:** Al actualizar a `v0.3.5-plus`, el Builder invalida una sola vez `longshot-ps5-work` debido al nuevo sello del SDK y memoria Vulkan, regenerando los ~38,809 *shaders* conocidos; las siguientes compilaciones vuelven a tardar segundos.
+- **Regeneración Inicial de Shaders:** Al actualizar a `v0.3.6-plus-exp` (Experimental), el Builder invalida una sola vez `longshot-ps5-work` debido al nuevo sello del SDK y memoria Vulkan, regenerando los ~38,809 *shaders* conocidos; las siguientes compilaciones vuelven a tardar segundos.
 
 
 ---

@@ -1,10 +1,13 @@
 # PS5 Longshot Plus (`PPSA99198`)
 
-**PlayStation 5 Native Port & Cross-Platform Builder (Windows, Linux & macOS) — `v0.3.5-plus`**
+**PlayStation 5 Native Port & Cross-Platform Builder (Windows, Linux & macOS) — `v0.3.6-plus-exp` (Experimental)**
 
 > 🌐 **Language / Idioma:** **English (`README.md`)** · [Español (`README_ES.md` — Guía Completa en Español)](README_ES.md)
 
 ---
+
+> [!CAUTION]
+> **Experimental Build Notice (`v0.3.6-plus-exp`):** The changes applied in this release—including native **120Hz HDMI VideoOut (`sceVideoOut` mode 15)** initialization in `platform_init` and the **5-Step Ordered Build Protocol**—are currently **experimental** and intended for testing on 120Hz-capable displays.
 
 ## Credits & Acknowledgments
 
@@ -14,9 +17,9 @@
 
 ---
 
-## Critical Build & Installation Recommendations (`v0.3.5-plus`)
+## Critical Build & Installation Recommendations (`v0.3.6-plus-exp` (Experimental))
 
-* **PC Rebuild (`v0.3.5-plus`):** Compiling a fresh `PPSA99198` folder from scratch is highly recommended due to updated console executables (`eboot.bin` / `image.bin`), automatic Title ID `.nup` scanning, compute watchdog telemetry, and RDNA 2 subgroup atomic fixes (`#2088`).
+* **PC Rebuild (`v0.3.6-plus-exp` (Experimental)):** Compiling a fresh `PPSA99198` folder from scratch is highly recommended due to updated console executables (`eboot.bin` / `image.bin`), automatic Title ID `.nup` scanning, compute watchdog telemetry, and RDNA 2 subgroup atomic fixes (`#2088`).
 * **PS5 Clean Installation:** Overwriting files works, but deleting legacy shader caches (`cache/` and `radv-shader-cache/`) is strongly advised to prevent stale pipelines.
 
 ---
@@ -62,7 +65,7 @@ Automatic ROM scanning verifies the official *Ocarina of Time* Title ID (`040048
 
 ---
 
-## What's New in `v0.3.5-plus`
+## What's New in `v0.3.6-plus-exp` (Experimental)
 
 * **Exact Handle Staleness & Descriptor Cache Retention (`RX_VK_EXACT_STALE`, `#2343`)**: Tracks individual destroyed or compacted texture IDs (`gone_note`) and validates cached descriptor handles via `texture_still_resolved` instead of globally invalidating every texture handle per frame, reducing CPU spikes during zone transitions and menu closures on PS5.
 * **Hardware-Aware `Auto (This PS5)` Preset (`PS5 Fat/Slim` vs `PS5 Pro`)**: Automatically configures **`1280x720` with `35%` sharpness** on **PS5 / PS5 Slim** (preventing memory pressure during extended multi-zone play sessions) and **`1920x1080 (native)` with `30%` sharpness** on **PS5 Pro**, paired with `TV Mode`, `AMD FSR 3.1 / FSR 4`, `Auto` dynamic internal resolution, and `2x` Built-in Frame Generation.
@@ -839,7 +842,7 @@ By default, **PS5 Longshot Plus** runs safely with **AMD FSR 3.1**. To unlock **
 * **Recommended Stability Setting (Zero-Crash Long Sessions):** For players on **PS5 Fat / Slim** who want extended play sessions without sudden memory exits when repeatedly entering and exiting open areas (such as Hyrule Field, Kakariko Village, or Castle Town), open the in-game menu (**Touchpad Click + Options → Graphics**) and set **Output resolution** to **`1280x720`** with **`Built-in` (`FG integrada`)** frame generation—or tune the resolution scale to match your console model (**PS5 Fat/Slim** vs **PS5 Pro**).
 * **Console Model Selection:** The Builder includes dedicated profiles for both **PS5 / PS5 Slim** (12 GB unified memory, 512-texel limit) and **PS5 Pro** (expanded memory mode, 1024-texel limit).
 
-### PS5 Fat / Slim vs PS5 Pro Profile Comparison (`v0.3.5-plus`)
+### PS5 Fat / Slim vs PS5 Pro Profile Comparison (`v0.3.6-plus-exp` (Experimental))
 
 | Feature / Parameter | PS5 Fat / Slim (`base`) | PS5 Pro (`pro`) |
 | :--- | :--- | :--- |
@@ -863,4 +866,4 @@ By default, **PS5 Longshot Plus** runs safely with **AMD FSR 3.1**. To unlock **
 ### v0.3.5-plus Structural & Platform Notes
 - **macOS Native Builders & PS5 Dark UI:** Added `macos-arm64` (Apple Silicon) and `macos-x64` (Intel) `.app` bundles with Python 3.13, PyQt6, LLVM/Clang 23, Mach-O tools, Retina `longshot.icns` icon, and the redesigned PS5 dark UI (`#2179` Zora's Domain shader fix included).
 - **PS5 Memory & Sync (`#68`, `#74`, `#75`, `#2194`, `#2258`):** Pre-map zeroing (`HOS_PS5_ZERO_FIRST=1`), 4 MB GPU import chunks (`+200–330 MiB` free on PS5 Fat/Slim), O(1) embedded mutex index (`HOS_MUTEX_IX=1`), fast LDS ASTC decode, Dual Watchdog (`crash_trace.txt`), and updated `PS5_PayloadSDK` (`55a2de04`).
-- **First-Build Shader Cache Rebuild:** Upgrading to `v0.3.5-plus` invalidates `longshot-ps5-work` once due to the updated SDK and Vulkan memory stamp, regenerating the ~38,809 known pipelines cleanly; subsequent builds take seconds.
+- **First-Build Shader Cache Rebuild:** Upgrading to `v0.3.6-plus-exp` (Experimental) invalidates `longshot-ps5-work` once due to the updated SDK and Vulkan memory stamp, regenerating the ~38,809 known pipelines cleanly; subsequent builds take seconds.
