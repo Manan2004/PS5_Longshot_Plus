@@ -153,7 +153,7 @@ En **`v0.3.6-plus-exp` (Experimental)**, el juego ya **no depende de un único n
 
 ## Descarga y Ejecución Multiplataforma (Windows, Linux y macOS)
 
-Descarga el paquete correspondiente a tu arquitectura desde [**Releases (`groovy2312/PS5_Longshot_Plus`)**](https://github.com) (cada archivo incluye su suma de verificación `.sha256`):
+Descarga el paquete correspondiente a tu arquitectura desde [**Releases (`groovy2312/PS5_Longshot_Plus`)**](https://github.com/groovy2312/PS5_Longshot_Plus/releases) (cada archivo incluye su suma de verificación `.sha256`):
 
 | Sistema Operativo | Paquete Oficial | Instrucciones de Inicio |
 |---|---|---|
