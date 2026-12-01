@@ -11,6 +11,13 @@ as a native PS5 title, **PPSA99198**, on my homebrew stack: Mesa's RADV from
 > PC from your own copy of the game, and what that build makes from the game (`image.bin`, the lifted C, the
 > executable) stays on your PC and your console.
 
+> **PROTOCOLO OBLIGATORIO E IRREMOVIBLE DE COMPILACIÓN Y DESPLIEGUE (5 PASOS EN ORDEN):**
+> 1. **Auditoría Previa de Sintaxis (`clang` + `git diff`):** Verificar tipos, sintaxis y diff antes de compilar.
+> 2. **Compilación Incremental (`ps5/build.py` / `ninja`):** Validar que todos los objetos `.o` y `eboot.bin` enlacen sin warnings ni errores.
+> 3. **Entorno de Compilación Aislado (Linux / Docker):** Ejecutar siempre el toolchain PS5 en entorno Linux reproducible.
+> 4. **Tests Unitarios y Firma:** Ejecutar la suite `tests/test_ps5_*.py` y verificar integridad del paquete.
+> 5. **Despliegue y Validación en PS5:** Subir por FTP a `/data/homebrew/` y verificar en consola real.
+
 ## The route
 
 | Step | What | Where |

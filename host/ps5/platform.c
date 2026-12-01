@@ -11,6 +11,7 @@
 #include "platform.h"
 
 #include <ps5platform/klog.h>
+#include <ps5platform/videoout.h>
 
 #include <pthread.h>
 #include <stdarg.h>
@@ -54,6 +55,14 @@ platform_init(const char *title_name)
    say("starts (standard error to klog: %s)", captured == 0 ? "yes" : "no");
    /* The shell's splash covers the title's frames until it is dismissed. */
    say("splash dismissed: %d", sceSystemServiceHideSplashScreen());
+   const int32_t vout = sceVideoOutOpen(PS5_VIDEO_OUT_USER_SYSTEM, 0, 0, NULL);
+   if (vout >= 0) {
+      if (sceVideoOutIsOutputSupported(vout, PS5_VIDEO_OUT_MODE_HIGH_FRAME_RATE, NULL, NULL, NULL) > 0) {
+         const int rc = sceVideoOutConfigureOutput(vout, PS5_VIDEO_OUT_MODE_HIGH_FRAME_RATE, NULL, NULL, NULL);
+         say("120Hz VideoOut: mode 15 configured (rc=0x%08x)", (unsigned)rc);
+      }
+      sceVideoOutClose(vout);
+   }
 }
 
 void
