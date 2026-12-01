@@ -1027,17 +1027,24 @@ static void release_when_off() {
 }
 #endif
 
-bool framegen_on() {
+static bool framegen_asked() {
     static const int allow = !getenv("RX_VK_FRAMEGEN") || atoi(getenv("RX_VK_FRAMEGEN")) != 0;
-    const bool wanted = framegen_wanted(opts.framegen, allow) && !dev.offscreen && !fg.failed;
+    return framegen_wanted(opts.framegen, allow) && !dev.offscreen && !fg.failed;
+}
+
+bool framegen_on() {
 #ifdef __PROSPERO__
-    if (wanted) memory_level_tick();
-    if (!wanted || memory_level.load(std::memory_order_relaxed) >= 2) {
-        if (fg.init) release_when_off();
-        return false;
-    }
+    if (memory_level.load(std::memory_order_relaxed) >= 2) return false;
 #endif
-    return wanted;
+    return framegen_asked();
+}
+
+void framegen_memory_tick() {
+#ifdef __PROSPERO__
+    const bool asked = framegen_asked();
+    if (asked) memory_level_tick();
+    if ((!asked || memory_level.load(std::memory_order_relaxed) >= 2) && fg.init) release_when_off();
+#endif
 }
 
 int framegen_memory_level() { return memory_level.load(std::memory_order_relaxed); }

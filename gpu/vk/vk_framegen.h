@@ -6,6 +6,7 @@
 namespace mkwvk {
 
 bool framegen_on();
+void framegen_memory_tick();
 /// Records the frame's processing into the present's recording (src: the window texture's view, sw x sh, the crop
 /// x, y, w, h; native_pq: the encoding of that captured present); false when interpolation cannot run
 /// (the present goes to the window as without it)
