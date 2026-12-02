@@ -1,7 +1,7 @@
 # Hookshot on the PS5
 
 This fork builds Hookshot (the static recompilation of *The Legend of Zelda: Ocarina of Time* for Nintendo Switch 2)
-as a native PS5 title, **PPSA99198**, on my homebrew stack: Mesa's RADV from
+as a native PS5 title, **LGSH00001** (PPSA99025 up to v0.1.4: host/ps5/migrate_id.c), on my homebrew stack: Mesa's RADV from
 [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and the platform layer of my
 [PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK) fork. Upstream is
 [NotRexed/Hookshot](https://github.com/NotRexed/Hookshot) (the `upstream` remote); everything else here is upstream's.
@@ -25,12 +25,12 @@ as a native PS5 title, **PPSA99198**, on my homebrew stack: Mesa's RADV from
 | Lift | The game's ARM64 code to C, from your `.nup`, as upstream does it | `nx2/nup.py --only exefs`, `nx2/lift.py --standalone --write` |
 | Compile | The lifted game, `host/` and `gpu/vk` for `x86_64-sie-ps5` (Zen 2) | `ps5/build.py` |
 | Link | One executable with RADV linked in, signed as the console's fake SELF | `ps5/tools/link.sh` (PS5_VulkanTemplate's link) |
-| Install | `dist/PPSA99198` to `/data/homebrew/PPSA99198`; `romfs/` is read in place from your `.nup` on the console (`HOS_PS5_NUP`, else `/data/lichii/roms/oot/oot.nup`, else `/data/prosperoeden/roms/oot/oot.nup`) | FTP, `host/ps5/nup_romfs.c` |
+| Install | `dist/LGSH00001` to `/data/homebrew/LGSH00001`; `romfs/` is read in place from your `.nup` on the console (`HOS_PS5_NUP`, else `/data/lichii/roms/oot/oot.nup`, else `/data/prosperoeden/roms/oot/oot.nup`) | FTP, `host/ps5/nup_romfs.c` |
 
 Players do all of it with the Longshot PS5 Builder, a desktop program for Linux and Windows that carries everything but
 the game (`ps5/builder/README.md`). For development, `ps5/builder/build_kit.sh` fetches PS5_Mesa, PS5_PayloadSDK and
 PS5_MihawkGen at the revisions the build was played with into `.local/`, builds RADV and the SDK once, and the title
-is `dist/PPSA99198`. By hand, with those in place, the steps are:
+is `dist/LGSH00001`. By hand, with those in place, the steps are:
 
 ```sh
 python3 -I nx2/nup.py <your game.nup> --only exefs --extract work/game
@@ -50,7 +50,7 @@ Upstream's Linux build is the base: `host/` with `host/posix`'s Win32 calls, and
 
 | Linux build | PS5 | File |
 | --- | --- | --- |
-| SDL3 or SDL2 (window, controllers, sound, microphones) | VK_KHR_display, the DualSense through scePad, sceAudioOut; no microphone | `host/ps5/hos_sdl_ps5.c`, `host/ps5/platform.c` (PS5_VulkanTemplate's) |
+| SDL3 or SDL2 (window, controllers, sound, microphones) | VK_KHR_display, the DualSense through scePad, sceAudioOut; the DualSense's microphone through sceAudioIn (below; `HOS_PS5_MIC=0`: none) | `host/ps5/hos_sdl_ps5.c`, `host/ps5/platform.c` (PS5_VulkanTemplate's), `host/ps5/ps5_mic.h` |
 | The guest window at 16 TiB, all of it readable, pages made on first touch | at 64 GiB, 64 GiB of it, reserved and committed in 64 KiB units of direct memory, as on Windows; large commits backed on first touch. A unit's memory is zeroed before it is mapped where the game looks (`host/ps5/zero_first.h`; `HOS_PS5_ZERO_FIRST=0`: after, as it was, which lost the stores another thread made meanwhile; `HOS_PS5_ZERO_WAIT_US`, a test's, waits before the zeros) | `host/ps5/win32_ps5.c`, `host/hos.h`, `host/hos_main.c` |
 | `hookshot_vk.so` and `libvulkan.so.1` loaded at run time | linked in; `dlopen`/`dlsym` answer from a table | `host/ps5/win32_ps5.c` |
 | Thread and fiber stacks from mmap | reserved in full, 256 KiB backed and grown on fault, freed once the thread has ended; at most 16 MiB (`HOS_PS5_STACK_MB`) | `host/ps5/win32_ps5.c` |
@@ -153,7 +153,7 @@ gives the images back too. The rows' lines say when memory has stepped it down.
 With the player's own `Lossless.dll` (from Lossless Scaling, which is not part of this repository and is not
 distributed with it) the Frame generation by row also offers Lossless Scaling: its frame generation's compute
 shaders are read from that file at run time and run on the console's GPU. The file goes in a `lossless` folder in
-the title's folder (`/data/homebrew/PPSA99025/lossless/Lossless.dll`); ProsperoEden's own
+the title's folder (`/data/homebrew/LGSH00001/lossless/Lossless.dll`); ProsperoEden's own
 (`/data/prosperoeden/user/lossless/`) is looked in after it, and `RX_VK_LSFG_DIR` names another place first. Without
 the file the row does not show the value. It makes the frames of 2x to 4x and of Auto; above 4x the renderer's own
 does.
@@ -166,18 +166,50 @@ in `gpu/vk/lsfg`. Each folder's `PROVENANCE.md` has the revisions and what was c
 
 ## Threaded rendering
 
-On the console the Threaded rendering row's On is the recorder thread alone (`RX_VK_RECORDER=thread`): the replay's
+On the console the Threaded rendering row's Auto (the default) and On are the recorder thread alone (`RX_VK_RECORDER=thread`): the replay's
 commands go to the driver from a thread of their own, while the replay itself stays on the game's thread. The row never
 starts the render thread there (`RX_VK_ASYNC=1` still does, for testing): the buffer pools have no mirrors on the
-console, so a replay behind the game reads memory the game has moved on from, and with it a base PS5 hung. Auto is Off.
+console, so a replay behind the game reads memory the game has moved on from, and with it a base PS5 hung. Off is the replay's commands on the game's
+thread, as before; a run Auto holds unsafe (`RX_VK_CAPTURE=0`, `RX_VK_LOW_SPEC`, a dump, a benchmark) is Off too.
 A change applies after a restart. `RX_VK_DESC_POOL_DIV` stays at the console's 8 and `RX_VK_RECORDER_OWN` stays off.
 
 Measured on the PS5 Pro (Kokiri Forest after loading the save, 1080p, MihawkGen 2x, two runs each, alternated, the
 recorder thread with `RX_VK_RECORDER_OWN=1` and `RX_VK_DESC_POOL_DIV=4`, as #40's report): the game at 34.7 to 35.1 fps
 either way; the replay's time a frame 22.6 and 23.4 ms without, 19.7 and 20.2 with; about 0.7 of a core more and about
 140 MiB less free memory (the most of that the descriptor pools' 4, not taken here); no faults or late frames. On a base
-PS5, #40 reports 21 to 22 fps going to 25 to 28 with those settings at 1920x1080 and 120 Hz. Not yet measured: the
-recorder thread alone with the console's defaults, and a base PS5 with this build.
+PS5, #40 reports 21 to 22 fps going to 25 to 28 with those settings at 1920x1080 and 120 Hz.
+
+The recorder thread alone with the console's defaults, which is what Auto runs (PS5 Pro, Kokiri Forest after loading
+the save, standing still, 1080p, frame generation off so the game is not capped, two runs each, alternated, 150 s):
+the game at 30.0 and 30.8 fps without it, 32.9 and 32.9 with it; the replay's time a frame 28.5 and 27.6 ms against
+25.1 and 25.1; the least free memory 3,834 and 3,734 MiB against 3,809 and 3,795; no faults. The recorder ran about
+16,200 packets a frame and was busy about 4.2 ms of each. Not yet measured: a base PS5 with this build, Hyrule Castle
+Town, and a session longer than 160 s.
+
+## Microphone
+
+The ocarina can be played by voice (humming, whistling or an instrument, with the game's own microphone option on), as on
+a PC. It is on: the controller's own mute button gives the game silence. With `HOS_PS5_MIC=0` in `longshot_env.txt` the
+game is told there is no microphone and nothing calls sceAudioIn. The DualSense of the user who started the title is listed as "DualSense microphone" (the menu's Microphone row: Default
+is the same one) and read through sceAudioIn (`host/ps5/ps5_mic.h`, GPL-3.0-or-later):
+
+- the service and a port for that user are made once, early (with the controllers, after main: a port opened late, under
+  the game's memory, can be refused), and kept parked while the game does not listen; one capture thread for the run;
+- each of the game's streams reads its own copy, in the format it asked, and never waits;
+- a silent state but 0 (muted with the controller's button, no microphone, another application has it) gives silence and
+  drops what was queued;
+- the port is closed at the exit and at a restart (`hos_ps5_exit`, `hos_ps5_restart`);
+- nothing is written or sent: the log (`ps5: mic:` lines) has counts and levels, never a sample.
+
+The link takes a stub of libSceAudioIn (`ps5/stubs/audio_in_link_stub.c`: the payload SDK has none) beside AGC's, in
+`ps5/tools/link.sh` and the builder's kit. `HOS_PS5_MIC_TYPE=0` tries the voice-chat port type before the general one.
+`tests/test_ps5_microphone.py` runs `ps5_mic.h` on a PC with stand-ins for sceAudioIn.
+
+It comes from [Grapnel](https://github.com/morpheus302/PS5_Grapnel)'s port (`host/posix/ps5_mic.h` there), where it was
+played on a PS5 Slim, firmware 12.60, after mihawk-99's [PS5_RetroArch](https://github.com/mihawk-99/PS5_RetroArch)
+(`src/microphone_ps5.cpp`, `tooling/ps5-stubs/audio_in_link_stub.c`, GPL-3.0-or-later);
+[ProsperoCraft](https://github.com/mateo-cogeanu/ProsperoCraft)'s notes on the console's microphone service showed that
+the port is best made early and kept.
 
 ## Open questions
 
@@ -200,8 +232,11 @@ recorder thread alone with the console's defaults, and a base PS5 with this buil
 
 ## Known gaps
 
-- Motion controls: the game sees a pad lying still (scePad's sensors are not read yet).
-- Microphone (humming the ocarina): none.
+- Motion controls: the DualSense's sensors aim (the menu's Motion controls row turns them off; `HOS_PS5_GYRO=0` reports
+  none). On a PS5 Pro the sensors come on and a pad at rest reads 1 G on SDL's +Y; aiming in play not yet tried from
+  this repository's build.
+- Microphone (humming the ocarina): on ([Microphone](#microphone)); the port opens and closes on a PS5 Pro, a played ocarina
+  not yet tried from this repository's build.
 - `RX_VK_FORCE_MESH_FALLBACK=1` (upstream's compute mesh path) ran out of memory in Link's house.
 - Preparing every shader before play (`hookshot_shaders.bin` beside `eboot.bin`, from `nx2/shader_census.py` on the PC) works and
   shows its progress, but its 4,128 compute programs alone go at ~1.3 a second.

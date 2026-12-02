@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QF
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIPELINE = os.environ.get("LONGSHOT_PS5_PIPELINE", os.path.join(HERE, "pipeline.py"))
-STEPS = ["Reading the game's program", "Translating it to C", "Compiling for the console", "Linking", "Making the title folder",
+STEPS = ["Reading the game's program", "Translating the game's code", "Compiling for the console", "Linking", "Making the title folder",
          "Listing the game's shaders"]
 ABOUT = {
     1: "A few seconds.",
@@ -20,7 +20,7 @@ ABOUT = {
     3: "The long step: 30 to 60 minutes on a 6-core PC; 1 to 2 hours with Memory to use at 2 or 3 GB.",
     4: "Under a minute.",
     5: "A few seconds.",
-    6: "A few seconds.",
+    6: "A minute or two.",
 }
 
 STYLE = """
@@ -289,6 +289,18 @@ class Window(QWidget):
         self.jobs.setRange(0, 64)
         self.jobs.setSpecialValueText("Auto cores")
         self.jobs.setValue(int(self.settings.value("jobs", 0)))
+        self.jobs.setToolTip("Files compiled at once, at the most. Automatic: one fewer than this computer's cores; how many "
+                             "run is decided by the memory (Memory to use).")
+        form.addRow("Compile at once", self.jobs)
+        self.memory = QComboBox()
+        self.memory.addItem("Automatic (what is free)", 0)
+        for gb in (2, 3, 4, 6, 8, 12, 16):
+            self.memory.addItem("%d GB" % gb, gb)
+        self.memory.setCurrentIndex(max(0, self.memory.findData(int(self.settings.value("memory", 0)))))
+        self.memory.setToolTip("The memory the build may take. Automatic: what is free, read again as it goes. A lower "
+                               "figure builds on a computer with little memory, more slowly: 2 GB works, with other "
+                               "programs closed. Choose lower if the build is stopped for want of memory.")
+        form.addRow("Memory to use", self.memory)
 
         grid.addWidget(lbl("Console model"), 2, 0)
         grid.addWidget(self.model, 2, 1)
@@ -331,9 +343,8 @@ class Window(QWidget):
         self.open = QPushButton("Open Output Folder")
         self.open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.built)))
         self.open.setEnabled(False)
-        self.details = QCheckBox("Show build log")
-        self.details.toggled.connect(lambda on: self.log.setVisible(on))
-
+        self.details = QCheckBox("Show details")
+        self.details.toggled.connect(self.show_details)
         buttons = QHBoxLayout()
         buttons.addWidget(self.details)
         buttons.addStretch(1)
@@ -347,17 +358,7 @@ class Window(QWidget):
         mono.setStyleHint(QFont.StyleHint.Monospace)
         self.log.setFont(mono)
         self.log.setVisible(False)
-        self.log.setMinimumHeight(160)
-
-        ftp_card = QFrame()
-        ftp_card.setObjectName("Card")
-        ftp_box = QVBoxLayout(ftp_card)
-        ftp_box.setContentsMargins(16, 12, 16, 12)
-        ftp_box.setSpacing(8)
-        self.send_note = QLabel("After building: copy <b>PPSA99198</b> to <b>/data/homebrew/</b> on your PS5 (or send over FTP below) and place your .nup at <b>/data/longshotplus/roms/oot.nup</b>.")
-        self.send_note.setObjectName("SubTitle")
-        self.send_note.setWordWrap(True)
-        self.send_note.setTextFormat(Qt.TextFormat.RichText)
+        self.log.setMinimumHeight(120)
 
         self.ps5 = QLineEdit(self.settings.value("ps5", ""))
         self.ps5.setPlaceholderText("PS5 IP address (e.g. 192.168.1.50)")
@@ -376,9 +377,11 @@ class Window(QWidget):
         send_row.addWidget(lbl("Port"))
         send_row.addWidget(self.port)
         send_row.addWidget(self.send)
-
-        ftp_box.addWidget(self.send_note)
-        ftp_box.addLayout(send_row)
+        self.send_note = QLabel("When the build is done: copy the title folder to <b>/data/homebrew</b> on the console yourself, "
+                                "or send it from here with the console's FTP server running. Your game file goes to the console as "
+                                "<b>/data/longshot/oot.nup</b>.")
+        self.send_note.setWordWrap(True)
+        self.send_note.setTextFormat(Qt.TextFormat.RichText)
 
         box = QVBoxLayout(self)
         box.setContentsMargins(18, 16, 18, 16)
@@ -399,8 +402,8 @@ class Window(QWidget):
             if done or i < current:
                 l.setText("<span style='color:#3FB950; font-weight:bold'>✓</span> <span style='color:#E6EDF3'>%s</span>" % name)
             elif i == current:
-                mark = "<span style='color:#F85149; font-weight:bold'>✗</span>" if failed else "<span style='color:#00D2FF; font-weight:bold'>▸</span>"
-                l.setText("%s <b style='color:#FFFFFF'>%s</b> <span style='color:#8B949E'>— %s</span>" % (mark, name, "" if failed else ABOUT.get(i, "")))
+                mark = "<span style='color:#c0392b'>✗</span>" if failed else "<b>▸</b>"
+                l.setText("%s <b>%s</b> <span style='color:gray'>%s</span>" % (mark, name, "" if failed else ABOUT.get(i, "")))
             else:
                 l.setText("<span style='color:#484F58'>○</span> <span style='color:#8B949E'>%s</span>" % name)
         self.current = current
@@ -417,12 +420,29 @@ class Window(QWidget):
             self.out.setText(path)
 
     def busy(self, on):
-        for w in (self.game, self.game_pick, self.out, self.out_pick, self.jobs, self.memory, self.model):
+        for w in (self.game, self.out, self.jobs, self.memory, self.model):
             w.setEnabled(not on)
         self.go.setText("Stop Build" if on else "Build Title")
         self.go.setObjectName("StopBtn" if on else "PrimaryBtn")
         self.go.style().unpolish(self.go)
         self.go.style().polish(self.go)
+
+    def show_details(self, on):
+        """The details shown or hidden, and the window's height with them: as tall as its rows ask and no taller than the
+        screen, and back to what it was without them. Left alone, a window grown for the details kept that height when they
+        were hidden again, and on a small screen (1280x800) its last row, Send to PS5, was under the taskbar."""
+        self.log.setVisible(on)
+        if self.isMaximized() or self.isFullScreen():
+            return
+        self.layout().activate()
+        screen = self.screen().availableGeometry() if self.screen() else None
+        frame = self.frameGeometry().height() - self.height()   # (the title bar and the borders)
+        want = self.sizeHint().height() + (160 if on else 0)    # (room to read the details in, where the screen has it)
+        if screen:
+            want = min(want, screen.height() - frame)
+        self.resize(self.width(), max(want, self.minimumSizeHint().height()))
+        if screen and self.frameGeometry().bottom() > screen.bottom():
+            self.move(self.x(), max(screen.top(), screen.bottom() - self.frameGeometry().height() + 1))
 
     def start_or_stop(self):
         if self.proc:
@@ -442,7 +462,8 @@ class Window(QWidget):
         if not model:
             QMessageBox.warning(self, "No console", "Choose your console: PS5 / PS5 Slim, or PS5 Pro.")
             return
-        for k, v in (("game", game), ("out", out), ("jobs", self.jobs.value()), ("memory", self.memory.currentData()), ("model", model)):
+        for k, v in (("game", game), ("out", out), ("jobs", self.jobs.value()), ("memory", self.memory.currentData()),
+                     ("model", model)):
             self.settings.setValue(k, v)
         os.makedirs(out, exist_ok=True)
         self.log.clear()

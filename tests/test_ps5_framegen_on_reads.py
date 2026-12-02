@@ -26,7 +26,7 @@ def main():
         ("memory_level_tick();" in tick and "release_when_off();" in tick, "the memory step or the release is gone"),
         ("void framegen_memory_tick();" in header, "vk_framegen.h does not declare framegen_memory_tick"),
         (replay.count("framegen_memory_tick();") == 1, "framegen_memory_tick is not called exactly once"),
-        (replay.index("framegen_memory_tick();") < replay.index("const bool fg_after = framegen_on()"),
+        (replay.index("framegen_memory_tick();") < replay.index("const bool fg_after = !preview && framegen_on()"),
          "the step is not before the present asks framegen_on"),
         (replay.index("void do_present(") < replay.index("framegen_memory_tick();"), "the step is not in the game's present"),
     ]

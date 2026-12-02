@@ -644,9 +644,11 @@ uintptr_t hos_ps5_exe_base(void) {
 }
 
 /* ---- the end: the shell closes the title (exit() and _exit are a crash report) ---- */
+void hos_ps5_mic_end(void);   /* (host/ps5/hos_sdl_ps5.c: the microphone's port closed, its thread ended; HOS_PS5_MIC=1) */
 void hos_ps5_exit(int code) {
     fprintf(stderr, "[ps5] exit %d: asking the shell to close the title\n", code);
     hos_ps5_trace("exit %d: the title asked the console to close it", code);
+    hos_ps5_mic_end();   /* (300 ms at most; nothing when the microphone was never opened) */
     fflush(NULL);
     (void)sceSystemServiceLoadExec("exit", NULL);
     for (;;) sceKernelUsleep(100000);
@@ -660,6 +662,7 @@ void hos_ps5_exit(int code) {
 static void notify_player(const char *text);
 void hos_ps5_restart(const char *why) {
     fprintf(stderr, "[ps5] restart: %s: the title starts again\n", why);
+    hos_ps5_mic_end();   /* (the microphone's port given back first: the start it makes opens its own) */
     fflush(NULL);
     /* (the start it makes knows itself by this file, which host/hos_main.c deletes: LoadExec's arguments do not reach it) */
     FILE *m = fopen("/app0/restarted.txt", "w");
@@ -884,41 +887,10 @@ int clock_gettime(clockid_t id, struct timespec *ts) {
     return 0;
 }
 
-
-/* The game's package on the console: HOS_PS5_NUP, else the copy an emulator there already keeps, so one 25 GB file serves
-   both: EglantinePS5's folder (under the name its dump has), PS5_Lichii's, then the one that had before 2026-11-10 (when
-   none is there, the first, for the message). */
-static int ps5_is_oot_nup(const char *path) {
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    char hdr[16384];
-    size_t got = fread(hdr, 1, sizeof hdr - 1, f);
-    fclose(f);
-    if (got < 16) return 0;
-    for (size_t i = 0; i + 16 <= got; i++) {
-        if (strncasecmp(hdr + i, "0400486024dec000", 16) == 0) return 1;
-    }
-    return 0;
-}
-static int ps5_find_any_nup_in_dir(const char *dir, char *out, size_t out_sz) {
-    DIR *d = opendir(dir);
-    if (!d) return 0;
-    struct dirent *de;
-    while ((de = readdir(d)) != NULL) {
-        const char *name = de->d_name;
-        if (name[0] == '.') continue;
-        size_t len = strlen(name);
-        if (len > 4 && strcasecmp(name + len - 4, ".nup") == 0) {
-            int n = snprintf(out, out_sz, "%s/%s", dir, name);
-            if (n > 0 && (size_t)n < out_sz && access(out, R_OK) == 0 && ps5_is_oot_nup(out)) {
-                closedir(d);
-                return 1;
-            }
-        }
-    }
-    closedir(d);
-    return 0;
-}
+/* The game's package on the console: HOS_PS5_NUP, else Longshot's own folder (/data/longshot/oot.nup: a player with no
+   emulator installed has nowhere else to put it, and the player's longshot_env.txt takes no paths), else the copy an
+   emulator there already keeps, so one 25 GB file serves both: EglantinePS5's folder (under the name its dump has),
+   PS5_Lichii's, then the one that had before 2026-11-10 (when none is there, the first, for the message). */
 const char *hos_ps5_nup(void) {
     static char discovered[PATH_MAX];
     static const char *const scan_dirs[] = {
@@ -927,8 +899,7 @@ const char *hos_ps5_nup(void) {
         "/data/eglantineps5/roms"
     };
     static const char *const places[] = {
-        "/data/longshotplus/roms/oot.nup",
-        "/data/longshot/roms/oot.nup",
+        "/data/longshot/oot.nup",
         "/data/eglantineps5/roms/The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup",
         "/data/eglantineps5/roms/oot.nup", "/data/lichii/roms/oot/oot.nup", "/data/prosperoeden/roms/oot/oot.nup"};
     const char *set = getenv("HOS_PS5_NUP");
@@ -1325,6 +1296,7 @@ static void notify_player(const char *text) {   /* (a notification on the consol
     snprintf(note.message, sizeof note.message, "%s", text);
     (void)sceKernelSendNotificationRequest(0, &note, sizeof note, 0);
 }
+void hos_ps5_notify(const char *text) { notify_player(text); }   /* (host/ps5/migrate_id.c) */
 static uint64_t floor_bytes(void) {
     const char *e = getenv("HOS_PS5_MEM_FLOOR_MB");
     return (e && *e ? strtoull(e, NULL, 10) : 220) << 20;
