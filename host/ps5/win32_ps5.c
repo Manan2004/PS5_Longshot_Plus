@@ -1,4 +1,3 @@
-#include "../../gpu/vk/zone_boost.h"
 /* PS5: the Win32 calls host/posix/win32_posix.c leaves to the console (host/ps5/win32_ps5.h): memory, thread and fiber
    stacks, futexes, modules and the process's exit. Built into the PS5 executable only (ps5/build.py).
 
@@ -14,9 +13,6 @@
 #include <windows.h>
 
 #include <errno.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <dirent.h>
 #include <pthread.h>
 #include <pthread_np.h>
 #include <signal.h>
@@ -892,20 +888,12 @@ int clock_gettime(clockid_t id, struct timespec *ts) {
    emulator there already keeps, so one 25 GB file serves both: EglantinePS5's folder (under the name its dump has),
    PS5_Lichii's, then the one that had before 2026-11-10 (when none is there, the first, for the message). */
 const char *hos_ps5_nup(void) {
-    static char discovered[PATH_MAX];
-    static const char *const scan_dirs[] = {
-        "/data/longshotplus/roms",
-        "/data/longshot/roms",
-        "/data/eglantineps5/roms"
-    };
     static const char *const places[] = {
         "/data/longshot/oot.nup",
         "/data/eglantineps5/roms/The Legend of Zelda Ocarina of Time [0400486024dec000][v131072].nup",
         "/data/eglantineps5/roms/oot.nup", "/data/lichii/roms/oot/oot.nup", "/data/prosperoeden/roms/oot/oot.nup"};
     const char *set = getenv("HOS_PS5_NUP");
     if (set && *set) return set;
-    for (size_t i = 0; i < sizeof scan_dirs / sizeof *scan_dirs; i++)
-        if (ps5_find_any_nup_in_dir(scan_dirs[i], discovered, sizeof discovered)) return discovered;
     for (size_t i = 0; i < sizeof places / sizeof *places; i++)
         if (access(places[i], R_OK) == 0) return places[i];
     return places[0];
@@ -1299,53 +1287,12 @@ static void notify_player(const char *text) {   /* (a notification on the consol
 void hos_ps5_notify(const char *text) { notify_player(text); }   /* (host/ps5/migrate_id.c) */
 static uint64_t floor_bytes(void) {
     const char *e = getenv("HOS_PS5_MEM_FLOOR_MB");
-    return (e && *e ? strtoull(e, NULL, 10) : 220) << 20;
+    return (e && *e ? strtoull(e, NULL, 10) : 192) << 20;
 }
-static void ps5_write_crash_trace(const char *reason, uint64_t room_mb) {
-    char buf[512];
-    uint64_t raw_key = __atomic_load_n(&g_last_draw_key, __ATOMIC_RELAXED);
-    int is_comp = (raw_key >> 63) ? 1 : 0;
-    uint64_t pkey = raw_key & ~(1ULL << 63);
-    uint64_t gfx_key = __atomic_load_n(&g_last_gfx_key, __ATOMIC_RELAXED);
-    uint64_t gfx_s0 = __atomic_load_n(&g_last_gfx_stage0, __ATOMIC_RELAXED);
-    uint64_t gfx_s1 = __atomic_load_n(&g_last_gfx_stage1, __ATOMIC_RELAXED);
-    uint64_t cs_key = __atomic_load_n(&g_last_cs_key, __ATOMIC_RELAXED);
-    int64_t pres = __atomic_load_n(&g_last_present_seen, __ATOMIC_RELAXED);
-    int n = snprintf(buf, sizeof buf,
-        "[PS5-TRACE] %s | present=%lld | free_mem=%llu MiB | zone_boost=%d | last_gfx=%016llx (s0=%016llx, s1=%016llx) | last_cs=%016llx | is_compute=%d | prog_key=%016llx\n",
-        reason, (long long)pres, (unsigned long long)room_mb, zone_boost_active(),
-        (unsigned long long)gfx_key, (unsigned long long)gfx_s0, (unsigned long long)gfx_s1,
-        (unsigned long long)cs_key, is_comp, (unsigned long long)pkey);
-    if (n > 0) {
-        int fd = open("/data/homebrew/PPSA99198/logs/crash_trace.txt", O_WRONLY | O_CREAT | O_APPEND | O_SYNC, 0666);
-        if (fd < 0) fd = open("/data/longshot/PPSA99198/logs/crash_trace.txt", O_WRONLY | O_CREAT | O_APPEND | O_SYNC, 0666);
-        if (fd >= 0) {
-            (void)write(fd, buf, (size_t)n);
-            close(fd);
-        }
-        hos_ps5_klog_now("%s", buf);
-    }
-}
-
-static void ps5_crash_sig_handler(int sig) {
-    char msg[64];
-    snprintf(msg, sizeof msg, "SIGNAL_%d", sig);
-    ps5_write_crash_trace(msg, __atomic_load_n(&g_ps5_free_mem_mb, __ATOMIC_RELAXED));
-    _exit(128 + sig);
-}
-
 static void *memory_floor_watch(void *unused) {
     (void)unused;
     const uint64_t floor = floor_bytes();
-    uint64_t low = UINT64_MAX;
-    signal(SIGSEGV, ps5_crash_sig_handler);
-    signal(SIGABRT, ps5_crash_sig_handler);
-    signal(SIGBUS, ps5_crash_sig_handler);
-    signal(SIGILL, ps5_crash_sig_handler);
-    int64_t last_seen_p = 0;
-    uint64_t last_progress_ms = zone_now_ms();
-    int hang_logged = 0;
-    ps5_write_crash_trace("BOOT_WATCHDOG_ACTIVE", 0);
+    uint64_t low = UINT64_MAX;   /* (the least seen, logged as it goes down past each 256 MiB under 1 GiB) */
     for (;;) {
         uint64_t pieces = 0;
         const uint64_t room = direct_room_now(&pieces);
@@ -1353,19 +1300,7 @@ static void *memory_floor_watch(void *unused) {
             fprintf(stderr, "[ps5] memory floor: %llu MiB of direct memory free in %llu pieces (the title closes under %llu)\n",
                     (unsigned long long)(room >> 20), (unsigned long long)pieces, (unsigned long long)(floor >> 20));
         if (room < low) low = room;
-        int64_t cur_p = __atomic_load_n(&g_last_present_seen, __ATOMIC_RELAXED);
-        uint64_t now_t = zone_now_ms();
-        if (cur_p != last_seen_p) {
-            last_seen_p = cur_p;
-            last_progress_ms = now_t;
-            hang_logged = 0;
-        } else if (cur_p > 30 && !hang_logged && (now_t - last_progress_ms) >= 2000ULL) {
-            hang_logged = 1;
-            ps5_write_crash_trace("GPU_FREEZE_2S", room >> 20);
-        }
-        zone_boost_update_mem(room >> 20, floor >> 20);
         if (room < floor) {
-            ps5_write_crash_trace("MEMORY_FLOOR_EXIT", room >> 20);
             int64_t at = 0;
             size_t largest = 0;
             sceKernelAvailableDirectMemorySize(0, sceKernelGetDirectMemorySize(), 0x10000, &at, &largest);
@@ -1405,7 +1340,7 @@ static void *memory_floor_watch(void *unused) {
             }
             hos_ps5_exit(3);
         }
-        sceKernelUsleep(room < floor + (1600ull << 20) ? 15000 : 150000);
+        sceKernelUsleep(room < (1ull << 30) ? 25000 : 250000);
     }
     return NULL;
 }

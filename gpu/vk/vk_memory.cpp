@@ -75,7 +75,6 @@ extern "C" int hos_ps5_commit_now(void* addr, size_t size);   // (host/ps5/win32
 #endif
 
 namespace mkwvk {
-void radv_import_headroom(uint64_t bytes);
 namespace {
 
 // Every raw imported-buffer destruction goes through here, including unpublished allocation rollback.

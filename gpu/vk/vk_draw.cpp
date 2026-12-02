@@ -1,4 +1,3 @@
-#include "zone_boost.h"
 // Draws and dispatches: a program's pipeline layout (its stages' descriptors in Eden's order, as the SPIR-V back end
 // numbered them, one push-descriptor set when they fit), graphics pipelines (whatever Vulkan 1.3 and
 // VK_EXT_extended_dynamic_state3 take as dynamic state is dynamic; the rest is the key), each draw's descriptors
@@ -9247,13 +9246,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
     }
     // (ultrawide's menu sides: the world's lighting composite was asked for, even if a skip or a pipeline not yet made leaves this
     // draw out below: the world is drawn, it is no menu. vk_framegen.cpp wide_sides)
-    if (cp->key == 0x1a7482c0ec9991eaULL) {
-        const int64_t prev_world = world_drawn_at.exchange(presents_now, std::memory_order_relaxed);
-        const int64_t last_wheel = wheel_drawn_at.load(std::memory_order_relaxed);
-        if (prev_world > 0 && (presents_now - prev_world) >= 2 && (presents_now - last_wheel) > 10) {
-            zone_boost_trigger();
-        }
-    }
+    if (cp->key == 0x1a7482c0ec9991eaULL) world_drawn_at.store(presents_now, std::memory_order_relaxed);
     if (cp->key == 0x02ff9920c2571cc2ULL) wheel_drawn_at.store(presents_now, std::memory_order_relaxed);
     if (dev.policy.maxwell_bc4_pass_split && cp->key == 0xdc5db6b9f2ab0da3ull) {
         static std::atomic<bool> told{false};
@@ -12816,10 +12809,6 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
     const uint8_t types[8]{};
     ProgramUse use(s.prog, s.has_prog, true);   // (the program's first dispatch, for the census: vk_programs.h)
     const Program* cp = program_for(s, ProgramKind::Compute, types);
-    if (cp) {
-        __atomic_store_n(&g_last_draw_key, cp->key | (1ULL << 63), __ATOMIC_RELAXED);
-        __atomic_store_n(&g_last_cs_key, cp->key & ~(1ULL << 63), __ATOMIC_RELAXED);
-    }
     if (use.on) use.program(cp, cp && cp->ready.load(std::memory_order_acquire));
     dclock.t_prog = slow_dispatch_timing() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     // (a program still being translated is waited for, as a draw's is: a dispatch left out is work never done again.
@@ -12914,39 +12903,9 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
             for (const char* q = skip; *q;) {
                 const char* e = q;
                 while (*e && *e != ',') e++;
-                if (e > q && !strncmp(hex, q, (size_t)(e - q))) {
-                    static std::atomic<int> told{0};
-                    if (told++ < 16)
-                        logf("vk: dispatches of program %016llx left out (RX_VK_SKIP_PROG); its code:%s",
-                             (unsigned long long)cp->key, program_code_keys(s).c_str());
-                    return;
-                }
+                if (e > q && !strncmp(hex, q, (size_t)(e - q))) return;
                 q = *e ? e + 1 : e;
             }
-        }
-    }
-    {   // (longshot, RX_VK_SKIP_CODE=<code key prefix,...>: the dispatches of every program with a stage of that native code left out)
-        static const char* skip_code_list = getenv("RX_VK_SKIP_CODE");
-        if (skip_code_list && *skip_code_list) {
-            static std::mutex memo_mu;
-            static std::unordered_map<uint64_t, bool> memo;
-            bool skip;
-            {
-                std::lock_guard lk(memo_mu);
-                const auto it = memo.find(cp->key);
-                if (it != memo.end()) {
-                    skip = it->second;
-                } else {
-                    const std::string codes = program_code_keys(s);
-                    skip = skip_code::matches(codes, skip_code_list);
-                    memo.emplace(cp->key, skip);
-                    static int told = 0;
-                    if (skip && told++ < 32)
-                        logf("vk: dispatches of program %016llx left out (RX_VK_SKIP_CODE); its code:%s",
-                             (unsigned long long)cp->key, codes.c_str());
-                }
-            }
-            if (skip) return;
         }
     }
     dclock.key = cp->key;

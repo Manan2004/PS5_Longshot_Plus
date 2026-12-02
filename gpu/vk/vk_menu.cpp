@@ -1,5 +1,3 @@
-#include "startup_i18n.h"
-#include "zone_boost.h"
 // The Insert menu. Drawn with Dear ImGui over the window's image at the last step of a present (menu_record; vk_imgui.h, in the
 // game's style: vk_ui.h), so it costs nothing while closed and it never touches the game's picture, nor what frame interpolation
 // sees. The FPS counter and the start-up screen are drawn the same way. F1 always opens and closes it, Insert too by default.
@@ -2718,20 +2716,6 @@ void draw_options(ui::Ctx& c) {
         if (fit > 0) ui::text_mid_right(c, c.f.body, fit, right, vy, ui::kBannerInk, ver.c_str());
         if (name_fit > 0) ui::text_mid_right(c, c.f.body, name_fit, right, ty + 9 * s, ui::alpha(ui::kBannerInk, 0.8f), name.c_str());
     }
-    if (opts.show_clock > 0) {
-        char clk[16], ampm[8];
-        if (format_clock_now(opts.show_clock, clk, sizeof clk, ampm, sizeof ampm)) {
-            const float pt = 17 * s, sub_pt = pt * 0.62f, gap = ampm[0] ? 3.5f * s : 0.0f;
-            const ImVec2 main_sz = ui::size_of(c.f.strong, pt, clk);
-            const ImVec2 sub_sz = ampm[0] ? ui::size_of(c.f.body, sub_pt, ampm) : ImVec2(0, 0);
-            const float rx = c.w - c.safe;
-            if (ampm[0]) {
-                const float sub_y = ty + (main_sz.y - sub_sz.y) * 0.35f;
-                ui::text_mid(c, c.f.body, sub_pt, rx - sub_sz.x, sub_y, ui::rgba(46, 30, 12, 190), ampm);
-            }
-            ui::text_mid(c, c.f.strong, pt, rx - sub_sz.x - gap - main_sz.x, ty, ui::kBannerInk, clk);
-        }
-    }
     // the rows, in the column; the help beside it
     float cx0, cx1, hx0, hx1;
     bool narrow;
@@ -3727,8 +3711,7 @@ void draw_fps(ui::Ctx& c, bool under_banner) {
     while (foot > 1 && h > c.h - 2 * c.safe) foot--, h -= lh;
     const bool render_lines = std::find(foot_lines, foot_lines + foot, 4) != foot_lines + foot;
     const float edge = left ? c.safe : c.w - c.safe;
-    const float clock_pad = (!bottom && !left && !under_banner && opts.show_clock > 0) ? 24 * s : 0.0f;
-    const float top = bottom ? c.h - c.safe - h : under_banner && !tune_mode && page != 5 && !beside ? banner_h(c) + 10 * s : c.safe + clock_pad;
+    const float top = bottom ? c.h - c.safe - h : under_banner && !tune_mode && page != 5 && !beside ? banner_h(c) + 10 * s : c.safe;
     // (x for a width at the column's edge)
     const auto at = [&](float w) { return left ? edge : edge - w; };
     // (the number's colour: at FPS the classic green whatever the rate, the counter as it always was; from Frame time on
@@ -4091,14 +4074,13 @@ void draw_startup(ui::Ctx& c) {
             ui::text_centre(c, c.f.body, 13 * k, ImVec2(cx, y + 82 * k), ui::alpha(ui::kDim, 0.8f), run_name.c_str());
     }
     if (!v.title.empty()) {
-        const char* lc = i18n::lang_code();
         y += 120 * k;
-        if (!v.step.empty()) {
-            const std::string step = startup_i18n::translate(v.step, lc);
+        if (!v.step.empty()) {   // ("STEP 2 OF 2" as "Step 2 of 2")
+            std::string step = v.step;
+            for (size_t i = 1; i < step.size(); i++) step[i] = (char)tolower((unsigned char)step[i]);
             ui::text_centre(c, c.f.body, 15 * k, ImVec2(cx, y), ui::kAccent, step.c_str());
         }
-        const std::string title_loc = startup_i18n::translate(v.title, lc);
-        ui::text_centre(c, c.f.heading, 24 * k, ImVec2(cx, y + 20 * k), ui::kInk, title_loc.c_str());
+        ui::text_centre(c, c.f.heading, 24 * k, ImVec2(cx, y + 20 * k), ui::kInk, v.title.c_str());
         const float x0 = cx - 270 * k, x1 = cx + 270 * k, by = y + 64 * k;
         float under = by;
         if (v.fraction >= 0) {   // (the bar as a value cell: a dark cell, gold inside, the percentage on it)
@@ -4122,16 +4104,13 @@ void draw_startup(ui::Ctx& c) {
         const float px = 16.5f * k;
         ui::text(c, c.f.body, px, ImVec2(v.fraction >= 0 ? x0 : cx - ui::size_of(c.f.body, px, v.left.c_str()).x * 0.5f, under + 12 * k),
                  ui::kSoft, v.left.c_str());
-        if (!v.right.empty()) {
-            const std::string right_loc = startup_i18n::translate(v.right, lc);
-            ui::text(c, c.f.body, px, ImVec2(x1 - ui::size_of(c.f.body, px, right_loc.c_str()).x, under + 12 * k), ui::kSoft, right_loc.c_str());
-        }
-        const std::string hint_loc = startup_i18n::translate(v.hint, lc);
+        if (!v.right.empty())
+            ui::text(c, c.f.body, px, ImVec2(x1 - ui::size_of(c.f.body, px, v.right.c_str()).x, under + 12 * k), ui::kSoft, v.right.c_str());
         // (one line or several, each centred: '\n' between them)
         float hy = by + 92 * k;
-        for (size_t at = 0; at < hint_loc.size();) {
-            const size_t nl = std::min(hint_loc.find('\n', at), hint_loc.size());
-            const std::string line = hint_loc.substr(at, nl - at);
+        for (size_t at = 0; at < v.hint.size();) {
+            const size_t nl = std::min(v.hint.find('\n', at), v.hint.size());
+            const std::string line = v.hint.substr(at, nl - at);
             ui::text_centre(c, c.f.body, 15.5f * k, ImVec2(cx, hy), ui::kDim, line.c_str());
             hy += 23 * k, at = nl + 1;
         }
@@ -4593,7 +4572,7 @@ bool menu_render_thread() { return threaded_choice().render_thread; }
 bool menu_recorder_thread() { return threaded_choice().recorder_thread; }
 bool resolution_auto() { return opts.resolution == 0; }
 int resolution_scale() {
-    const float s = zone_boost_active() ? 0.75f : (upscaler_rows::percent(ur::snap_render(upscaler(), opts.resolution)) / 100.0f);
+    const float s = upscaler_rows::percent(ur::snap_render(upscaler(), opts.resolution)) / 100.0f;
     return s > 0 ? (int)(twelfths(s) * 10000.0f / 12.0f + 0.5f) : 0;   // (the twelfth game_size labels)
 }
 
@@ -5994,9 +5973,8 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h, in
     std::lock_guard ui_lk(ui_record_mu);
     const bool start = startup_on.load(std::memory_order_acquire);
     const bool fps = opts.show_fps && !start;   // (no game frames yet: not "0 FPS" over the start-up screen)
-    const bool clk = opts.show_clock > 0 && !start;
     const bool open = open_now.load(std::memory_order_relaxed);
-    if (!start && !fps && !clk && !open) {   // (nothing shows: no ImGui frame, no render pass)
+    if (!start && !fps && !open) {   // (nothing shows: no ImGui frame, no render pass)
         // (but a new window size or Menu size since the last bake: one frame with nothing drawn that bakes the menu's glyphs
         // and measures its page for the new size, so the next open has no hitch whatever was resized while nothing showed)
         if (prebake_needed(w, h) && ui::begin(w, h)) {
@@ -6020,7 +5998,6 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h, in
     prebake(c);   // (the menu's glyphs at this size, before it opens: no hitch then)
     if (start) draw_startup(c);   // (under the menu)
     if (open) draw_menu(c);
-    if (clk && !open) draw_clock(c);
     if (fps) draw_fps(c, open);
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record(cmd, index, w, h, colour_vision);
@@ -6029,14 +6006,11 @@ void menu_record(VkCommandBuffer cmd, uint32_t index, uint32_t w, uint32_t h, in
 void menu_record_image(VkCommandBuffer cmd, VkImage image, VkImageView view, uint32_t w, uint32_t h) {
     std::lock_guard ui_lk(ui_record_mu);
     const bool open = open_now.load(std::memory_order_relaxed);
-    const bool start = startup_on.load(std::memory_order_acquire);
-    const bool fps = opts.show_fps && !start;
-    const bool clk = opts.show_clock > 0 && !start;
-    if (!open && !fps && !clk) return;
+    const bool fps = opts.show_fps && !startup_on.load(std::memory_order_acquire);
+    if (!open && !fps) return;
     if (!ui::begin(w, h)) return;
     ui::Ctx c = ui_ctx(w, h);
     if (open) draw_menu(c);
-    if (clk && !open) draw_clock(c);
     if (fps) draw_fps(c, open);
     ::mkwvk::rec::boundary(::mkwvk::rec::B_DIRECT);   // (Dear ImGui records into cmd directly, its backend through its own pointers: what this thread recorded through vk_work.h reaches cmd first)
     ui::record_to(cmd, image, view, w, h);

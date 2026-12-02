@@ -12,9 +12,6 @@
 
 namespace mkwvk::target_pool {
 
-#ifdef __PROSPERO__
-inline constexpr uint64_t kMinMB = 192, kMaxMB = 256;
-#else
 inline constexpr uint64_t kMinMB = 256, kMaxMB = 768;
 // How long an image waits in the pool for the next target of its shape, in presents (RX_VK_POOL_IDLE). The dead targets come
 // back to the pool every present (dead_targets.h), and a shape the game makes every frame is taken again within a present or two.

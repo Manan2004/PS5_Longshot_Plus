@@ -98,7 +98,7 @@ namespace mkwvk {
 // renderer's largest kind and the only one a level may be left out of, is made at 128 texels at most (32 below half of it),
 // and evict_textures makes it again at its own size once more than the reserve and a quarter is free.
 uint64_t ps5_tex_reserve() {   // (vk_vma.cpp asks too)
-    static const uint64_t v = (uint64_t)(getenv("HOS_PS5_TEX_RESERVE_MB") ? atoi(getenv("HOS_PS5_TEX_RESERVE_MB")) : 2200) << 20;
+    static const uint64_t v = (uint64_t)(getenv("HOS_PS5_TEX_RESERVE_MB") ? atoi(getenv("HOS_PS5_TEX_RESERVE_MB")) : 1024) << 20;
     return v;
 }
 static std::atomic<uint64_t> ps5_pressed_n{0}, ps5_restored_n{0};
@@ -3681,15 +3681,7 @@ Texture* texture_get(const nvn_tex* t, bool for_sampling) {
 }
 
 uint64_t texture_destroy_generation() {
-    return destroy_gen.load(std::memory_order_acquire);
-}
-bool texture_still_resolved(uint32_t id, uint64_t since, uint64_t now) {
-    if (!id || now - since >= kGoneLog / 2) return false;
-    for (uint64_t g = since + 1; g <= now; g++) {
-        const uint32_t went = gone_log[g & (kGoneLog - 1)].load(std::memory_order_acquire);
-        if (went == id || went == kGoneAll) return false;
-    }
-    return true;
+    return destroy_gen;
 }
 bool texture_still_resolved(uint32_t id, uint64_t since, uint64_t now) {   // (RX_VK_EXACT_STALE; the log by gone_note)
     if (!id || now - since >= kGoneLog / 2) return false;   // (nothing resolved; or further back than the log holds)
@@ -6703,29 +6695,14 @@ void texture_frame(uint64_t completed) {
             if (frame_no - last < need_unused && !shifted) continue;
             if (shifted || drawn_over(tex)) hold_dead += tex->bytes + tex->pad;
         }
-#ifdef __PROSPERO__
-    const uint64_t ps5_room_now = hos_ps5_direct_room();
-    const bool ps5_emergency = ps5_room_now < (1152ULL << 20);
-    const bool ps5_critical = ps5_room_now < (512ULL << 20);
-    const uint64_t ps5_emergency_goal = ps5_emergency ? ((1408ULL << 20) - ps5_room_now) : 0;
-    size_t ps5_emergency_evicted = 0;
-#else
-    const bool ps5_emergency = false;
-    const bool ps5_critical = false;
-    const uint64_t ps5_emergency_goal = 0;
-    size_t ps5_emergency_evicted = 0;
-#endif
     for (auto& [last, tex] : order) {
         // (total_bytes can have drifted below the textures' sum (destroy_later clamps it): the chosen ones' bytes past it mean the
         // budget is met, not a wrapped difference that never is)
-        const bool budget_met = !sweep && !by_hold && (pending_bytes >= total_bytes || total_bytes - pending_bytes <= budget / 8 * 7);
-        const bool emergency_met = !ps5_emergency || pending_bytes >= ps5_emergency_goal || ps5_emergency_evicted >= 32;
-        if ((budget_met && emergency_met) ||
-            (!ps5_emergency && frame_no - last < need_dead) ||
-            (ps5_emergency && frame_no - last < 15))
+        if ((!sweep && !by_hold && (pending_bytes >= total_bytes || total_bytes - pending_bytes <= budget / 8 * 7)) ||
+            frame_no - last < need_dead)
             break;
         const bool shifted = drawn_over_shifted(tex);
-        if (!ps5_emergency && frame_no - last < need_unused && !shifted) continue;   // (younger: only a dead transient target goes)
+        if (frame_no - last < need_unused && !shifted) continue;   // (younger: only a dead transient target goes)
         if (tex->last_value > completed) continue;
         // (nor what the GPU wrote and the game still has: the image is its only copy, and one made again over that
         // storage started empty or from stale memory: a sky or course texture drawn once, garbage from then on)
@@ -6765,7 +6742,7 @@ void texture_frame(uint64_t completed) {
         // default: the VRAM it costs is bounded (256 MB a texture) and a wrong texture is worse than a fuller budget.
         // RX_VK_EVICT_UNFLUSHABLE=1: evicted
         static const bool evict_unflushable = getenv("RX_VK_EVICT_UNFLUSHABLE") && atoi(getenv("RX_VK_EVICT_UNFLUSHABLE")) != 0;
-        if (!(ps5_critical && frame_no - last > 300) && !overwritten && tex->gpu_written && !tex->released && !evict_unflushable && tex->bytes < (256ull << 20) && !flushable(*tex)) {
+        if (!overwritten && tex->gpu_written && !tex->released && !evict_unflushable && tex->bytes < (256ull << 20) && !flushable(*tex)) {
             static std::atomic<int> kept_logged{0};
             if (kept_logged.fetch_add(1) < 40)
                 logf("vk: texture #%u %#llx %ux%u x%u NVN %#x the GPU drew kept, not evicted: its texels cannot be written back",
