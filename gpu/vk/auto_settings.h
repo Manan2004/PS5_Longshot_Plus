@@ -103,11 +103,12 @@ inline Choice choose(const Hardware& h) {
 #ifdef __PROSPERO__
     if (h.fsr4_built) {
         c.upscaler = FSR4;
-        c.resolution = 0;
-        add(c, "AMD FSR 4.1.2 Lite (dynamic resolution)");
+        c.resolution = RES_QUALITY;
+        add(c, "AMD FSR 4.1.2 Lite (Quality 67%)");
     } else {
         c.upscaler = FSR3;
-        add(c, "AMD FSR 3.1");
+        c.resolution = RES_QUALITY;
+        add(c, "AMD FSR 3.1 (Quality 67%)");
     }
     if (false)
 #endif

@@ -28,7 +28,11 @@ static inline int hos_output_size_valid(uint32_t w, uint32_t h) {
    2560 x 1440 too. host/nn_applet.c at boot and the Insert menu's first start (gpu/vk/vk_menu.cpp menu_init) take it alike,
    so the run and the menu agree with no restart. */
 static inline void hos_output_default(uint32_t sw, uint32_t sh, uint32_t *w, uint32_t *h) {
+#ifdef __PROSPERO__
+    *w = 1920, *h = 1080;
+#else
     *w = 2560, *h = 1440;
+#endif
     sw &= ~7u, sh &= ~7u;
     if ((uint64_t)sw * sh < 2560ULL * 1440 && hos_output_size_valid(sw, sh)) *w = sw, *h = sh;
 }
