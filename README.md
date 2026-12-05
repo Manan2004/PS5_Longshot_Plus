@@ -1,13 +1,13 @@
 # PS5 Longshot Plus (`PPSA99198`)
 
-**PlayStation 5 Native Port & Cross-Platform Builder (Windows, Linux & macOS) — `v0.3.6-plus-exp` (Experimental)**
+**PlayStation 5 Native Port & Cross-Platform Builder (Windows, Linux & macOS) — `v0.3.6-plus`**
 
 > 🌐 **Language / Idioma:** **English (`README.md`)** · [Español (`README_ES.md` — Guía Completa en Español)](README_ES.md)
 
 ---
 
 > [!CAUTION]
-> **Experimental Build Notice (`v0.3.6-plus-exp`):** The changes applied in this release—including native **120Hz HDMI VideoOut (`sceVideoOut` mode 15)** initialization in `platform_init` and the **5-Step Ordered Build Protocol**—are currently **experimental** and intended for testing on 120Hz-capable displays.
+> **Experimental Build Notice (`v0.3.6-plus`):** The changes applied in this release—including native **120Hz HDMI VideoOut (`sceVideoOut` mode 15)** initialization in `platform_init` —are currently **experimental** and intended for testing on 120Hz-capable displays.
 
 ## Credits & Acknowledgments
 
@@ -17,9 +17,9 @@
 
 ---
 
-## Critical Build & Installation Recommendations (`v0.3.6-plus-exp` (Experimental))
+## Critical Build & Installation Recommendations (`v0.3.6-plus`)
 
-* **PC Rebuild (`v0.3.6-plus-exp` (Experimental)):** Compiling a fresh `PPSA99198` folder from scratch is highly recommended due to updated console executables (`eboot.bin` / `image.bin`), automatic Title ID `.nup` scanning, compute watchdog telemetry, and RDNA 2 subgroup atomic fixes (`#2088`).
+* **PC Rebuild (`v0.3.6-plus`):** Compiling a fresh `PPSA99198` folder from scratch is highly recommended due to updated console executables (`eboot.bin` / `image.bin`), automatic Title ID `.nup` scanning, compute watchdog telemetry, and RDNA 2 subgroup atomic fixes (`#2088`).
 * **PS5 Clean Installation:** Overwriting files works, but deleting legacy shader caches (`cache/` and `radv-shader-cache/`) is strongly advised to prevent stale pipelines.
 
 ---
@@ -65,7 +65,7 @@ Automatic ROM scanning verifies the official *Ocarina of Time* Title ID (`040048
 
 ---
 
-## What's New in `v0.3.6-plus-exp` (Experimental)
+## What's New in `v0.3.6-plus`
 
 * **Exact Handle Staleness & Descriptor Cache Retention (`RX_VK_EXACT_STALE`, `#2343`)**: Tracks individual destroyed or compacted texture IDs (`gone_note`) and validates cached descriptor handles via `texture_still_resolved` instead of globally invalidating every texture handle per frame, reducing CPU spikes during zone transitions and menu closures on PS5.
 * **Hardware-Aware `Auto (This PS5)` Preset (`PS5 Fat/Slim` vs `PS5 Pro`)**: Automatically configures **`1280x720` with `35%` sharpness** on **PS5 / PS5 Slim** (preventing memory pressure during extended multi-zone play sessions) and **`1920x1080 (native)` with `30%` sharpness** on **PS5 Pro**, paired with `TV Mode`, `AMD FSR 3.1 / FSR 4`, `Auto` dynamic internal resolution, and `2x` Built-in Frame Generation.
@@ -87,13 +87,13 @@ Automatic ROM scanning verifies the official *Ocarina of Time* Title ID (`040048
 
 ---
 
-## Download PS5 Longshot Plus Builder (`v0.3.6-plus-exp` Experimental)
+## Download PS5 Longshot Plus Builder (`v0.3.6-plus` Experimental)
 
 Download the installer for your platform from [**Official Releases (`groovy2312/PS5_Longshot_Plus`)**](https://github.com/groovy2312/PS5_Longshot_Plus/releases):
 
-* **Linux (x64):** `PS5LongshotPlusBuilder-v0.3.6-plus-exp-x86_64.AppImage` (`.sha256` included)
-* **Windows (x64):** `PS5LongshotPlusBuilder-v0.3.6-plus-exp-windows-x64.zip` (`.sha256` included)
-* **macOS (Apple Silicon / Intel):** `PS5LongshotPlusBuilder-v0.3.6-plus-exp-macos-arm64.zip` / `macos-x64.zip`
+* **Linux (x64):** `PS5LongshotPlusBuilder-v0.3.6-plus-x86_64.AppImage` (`.sha256` included)
+* **Windows (x64):** `PS5LongshotPlusBuilder-v0.3.6-plus-windows-x64.zip` (`.sha256` included)
+* **macOS (Apple Silicon / Intel):** `PS5LongshotPlusBuilder-v0.3.6-plus-macos-arm64.zip` / `macos-x64.zip`
 
 ---
 
@@ -102,7 +102,7 @@ Download the installer for your platform from [**Official Releases (`groovy2312/
 1. Build `PPSA99198` on your computer from your own `.nup` dump (`Title ID 0400486024DEC000`, update `v131072`).
 2. Transfer `PPSA99198` to `/data/homebrew/PPSA99198/` via FTP (port `2121`) and place your `.nup` at `/data/longshotplus/roms/oot.nup`.
 3. **In-Game Menu:** Press **Touchpad Click + Options** together (`L1/R1` switch tabs, `D-Pad` navigates, `Circle` confirms, `Cross` closes).
-4. **120Hz HDMI VideoOut (Experimental):** Automatically configures `sceVideoOut` mode 15 on 120Hz displays at startup (`platform_init`).
+4. **120Hz HDMI VideoOut:** Automatically configures `sceVideoOut` mode 15 on 120Hz displays at startup (`platform_init`).
 
 ---
 

@@ -75,3 +75,4 @@ CppProperties.json
 
 # .NET build output
 **/obj/
+.venv/
