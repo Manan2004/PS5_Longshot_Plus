@@ -157,7 +157,8 @@ def native_parts(system, vulkan, cache, top, kit):
         tool, extra = os.path.join(top, "tools", "bin", "ps5-native-tool.exe"), ["-static"]
     else:
         cc, cxx = "gcc", "g++"
-        tool, extra = os.path.join(top, "tools", "bin", "ps5-native-tool"), ["-static"]
+        tool = os.path.join(top, "tools", "bin", "ps5-native-tool")
+        extra = [] if system.startswith("macos-") else ["-static"]
     objs = []
     for f in ZLIB_SOURCES:
         o = os.path.join(build, f[:-2] + ".o")
