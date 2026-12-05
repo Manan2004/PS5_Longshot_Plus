@@ -133,9 +133,11 @@ def cargo_env(target=None):
     """The environment cargo is run with. With rustup there, the Rust the workspace asks for is installed (with the
     target's standard library, for the cross-build) and chosen; without it, the cargo found is used as it is"""
     env = dict(os.environ)
-    if shutil.which("rustup"):
-        run(["rustup", "toolchain", "install", RUST_VERSION, "--profile", "minimal"] + (["--target", target] if target else []))
+    rustup = shutil.which("rustup")
+    if rustup:
+        run([rustup, "toolchain", "install", RUST_VERSION, "--profile", "minimal"] + (["--target", target] if target else []))
         env["RUSTUP_TOOLCHAIN"] = RUST_VERSION
+        env["PATH"] = os.path.dirname(rustup) + os.pathsep + env.get("PATH", "")
     return env
 
 
@@ -155,10 +157,15 @@ def native_parts(system, vulkan, cache, top, kit):
         mingw = unpack(fetch("llvm-linux", cache), os.path.join(cache, "llvm-linux"))
         cc, cxx = (os.path.join(mingw, "bin", "x86_64-w64-mingw32-" + n) for n in ("clang", "clang++"))
         tool, extra = os.path.join(top, "tools", "bin", "ps5-native-tool.exe"), ["-static"]
+    elif system.startswith("macos-"):
+        arch = "arm64" if system == "macos-arm64" else "x86_64"
+        cc, cxx = "clang", "clang++"
+        tool = os.path.join(top, "tools", "bin", "ps5-native-tool")
+        extra = ["-arch", arch, "-mmacosx-version-min=12.0"]
     else:
         cc, cxx = "gcc", "g++"
         tool = os.path.join(top, "tools", "bin", "ps5-native-tool")
-        extra = [] if system.startswith("macos-") else ["-static"]
+        extra = ["-static"]
     objs = []
     for f in ZLIB_SOURCES:
         o = os.path.join(build, f[:-2] + ".o")
@@ -174,6 +181,13 @@ def native_parts(system, vulkan, cache, top, kit):
         run(["cargo", "build", "--release", "-p", "longshot-builder", "--target", WINDOWS_RUST_TARGET], cwd=ROOT, env=env)
         shutil.copy2(os.path.join(ROOT, "target", WINDOWS_RUST_TARGET, "release", "longshot-builder.exe"),
                      os.path.join(top, "tools", "bin", "longshot-builder.exe"))
+    elif system.startswith("macos-"):
+        rust_target = "aarch64-apple-darwin" if system == "macos-arm64" else "x86_64-apple-darwin"
+        env = cargo_env(rust_target)
+        env["MACOSX_DEPLOYMENT_TARGET"] = "12.0"
+        run(["cargo", "build", "--release", "-p", "longshot-builder", "--target", rust_target], cwd=ROOT, env=env)
+        shutil.copy2(os.path.join(ROOT, "target", rust_target, "release", "longshot-builder"),
+                     os.path.join(top, "tools", "bin", "longshot-builder"))
     else:
         # (built here, not taken from the kit: the kit's was linked on the PC that made the kit, whose C library may be
         # newer than a player's; the packaging PC is the older system on purpose)

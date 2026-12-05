@@ -173,6 +173,8 @@ jobs:
           mkdir -p /tmp/mac-arm64
           ditto -x -k dist/builder/*-macos-arm64.zip /tmp/mac-arm64
           file /tmp/mac-arm64/PS5LongshotPlusBuilder-AppleSilicon.app/Contents/MacOS/python/bin/python3 | grep -q "arm64"
+          file /tmp/mac-arm64/PS5LongshotPlusBuilder-AppleSilicon.app/Contents/MacOS/tools/bin/longshot-builder | grep -q "arm64"
+          file /tmp/mac-arm64/PS5LongshotPlusBuilder-AppleSilicon.app/Contents/MacOS/tools/bin/ps5-native-tool | grep -q "arm64"
           test -f /tmp/mac-arm64/PS5LongshotPlusBuilder-AppleSilicon.app/Contents/MacOS/app/app.py
           test -f /tmp/mac-arm64/PS5LongshotPlusBuilder-AppleSilicon.app/Contents/MacOS/kit/kit.json
       - uses: actions/upload-artifact@v5

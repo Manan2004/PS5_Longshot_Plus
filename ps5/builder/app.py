@@ -284,6 +284,9 @@ class Window(QWidget):
         for gb in (2, 3, 4, 6, 8, 12, 16):
             self.memory.addItem("%d GB" % gb, gb)
         self.memory.setCurrentIndex(max(0, self.memory.findData(int(self.settings.value("memory", 0)))))
+        self.memory.setToolTip("The memory the build may take. Automatic: what is free, read again as it goes. A lower "
+                               "figure builds on a computer with little memory, more slowly: 2 GB works, with other "
+                               "programs closed. Choose lower if the build is stopped for want of memory.")
 
         self.jobs = QSpinBox()
         self.jobs.setRange(0, 64)
@@ -291,16 +294,6 @@ class Window(QWidget):
         self.jobs.setValue(int(self.settings.value("jobs", 0)))
         self.jobs.setToolTip("Files compiled at once, at the most. Automatic: one fewer than this computer's cores; how many "
                              "run is decided by the memory (Memory to use).")
-        form.addRow("Compile at once", self.jobs)
-        self.memory = QComboBox()
-        self.memory.addItem("Automatic (what is free)", 0)
-        for gb in (2, 3, 4, 6, 8, 12, 16):
-            self.memory.addItem("%d GB" % gb, gb)
-        self.memory.setCurrentIndex(max(0, self.memory.findData(int(self.settings.value("memory", 0)))))
-        self.memory.setToolTip("The memory the build may take. Automatic: what is free, read again as it goes. A lower "
-                               "figure builds on a computer with little memory, more slowly: 2 GB works, with other "
-                               "programs closed. Choose lower if the build is stopped for want of memory.")
-        form.addRow("Memory to use", self.memory)
 
         grid.addWidget(lbl("Console model"), 2, 0)
         grid.addWidget(self.model, 2, 1)
@@ -360,6 +353,18 @@ class Window(QWidget):
         self.log.setVisible(False)
         self.log.setMinimumHeight(120)
 
+        ftp_card = QFrame()
+        ftp_card.setObjectName("Card")
+        ftp_box = QVBoxLayout(ftp_card)
+        ftp_box.setContentsMargins(16, 12, 16, 12)
+        ftp_box.setSpacing(8)
+        self.send_note = QLabel("When the build is done: copy the title folder to <b>/data/homebrew</b> on the console yourself, "
+                                "or send it from here with the console's FTP server running. Your game file goes to the console as "
+                                "<b>/data/longshot/oot.nup</b>.")
+        self.send_note.setObjectName("SubTitle")
+        self.send_note.setWordWrap(True)
+        self.send_note.setTextFormat(Qt.TextFormat.RichText)
+
         self.ps5 = QLineEdit(self.settings.value("ps5", ""))
         self.ps5.setPlaceholderText("PS5 IP address (e.g. 192.168.1.50)")
         self.port = QSpinBox()
@@ -377,11 +382,9 @@ class Window(QWidget):
         send_row.addWidget(lbl("Port"))
         send_row.addWidget(self.port)
         send_row.addWidget(self.send)
-        self.send_note = QLabel("When the build is done: copy the title folder to <b>/data/homebrew</b> on the console yourself, "
-                                "or send it from here with the console's FTP server running. Your game file goes to the console as "
-                                "<b>/data/longshot/oot.nup</b>.")
-        self.send_note.setWordWrap(True)
-        self.send_note.setTextFormat(Qt.TextFormat.RichText)
+
+        ftp_box.addWidget(self.send_note)
+        ftp_box.addLayout(send_row)
 
         box = QVBoxLayout(self)
         box.setContentsMargins(18, 16, 18, 16)
